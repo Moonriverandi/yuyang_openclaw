@@ -6,16 +6,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a documentation-heavy course repository for OpenClaw + Claude Code production practice. It is not one buildable application: each runnable lesson project has its own directory, virtualenv, runtime artifacts, and README.
 
+This is a course companion repository for "AI 业务流架构师" (AI Business Flow Architect), organized as numbered lessons (L05–L20+). Each runnable lesson project has its own directory, virtualenv, runtime artifacts, and README. The README.md table of contents maps lesson numbers to directories.
+
 Main areas:
 
-- `openclaw-infra/`, `openclaw-im/`, `openclaw-models/`: deployment, IM integration, model/provider, security, and troubleshooting guides for OpenClaw.
-- `openclaw-soul/`, `openclaw-heartbeat/`, `openclaw-skills/`: templates and examples for SOUL/AGENTS behavior files, Heartbeat/Cron automation, and SKILL.md authoring.
-- `xhs-auto-publisher/`: Playwright-based Xiaohongshu publisher for authorized accounts, with human QR-login handoff and Lobster/Feishu notification payloads.
-- `financial-automation/`: Python OCR/PDF extraction pipeline for invoices, validation, attachment upload, and Feishu Bitable write-back.
-- `morning-newspaper/`: Python multi-source news collection pipeline with three LLM editorial gates, static dashboard generation, and Feishu delivery workflow.
-- `CRM-Assistant/`: Python standard-library CLI that converts Feishu meeting raw data/transcripts into CRM assets and Feishu Bitable rows.
+- `openclaw.json.example`: root OpenClaw configuration template (all 6 API providers, model routing, Gateway, Heartbeat, etc.)
+- `openclaw-infra/`, `openclaw-im/`, `openclaw-models/`: deployment, IM integration (WeChat/WeCom/Feishu), model/provider guides (Volcengine, Hotai), security, and troubleshooting checklists for OpenClaw.
+- `openclaw-soul/`, `openclaw-heartbeat/`, `openclaw-skills/`: templates and examples for SOUL/AGENTS behavior files, Heartbeat/Cron automation, and SKILL.md authoring. Correspond to lessons L05, L06, L09.
+- `xhs-auto-publisher/`: Playwright-based Xiaohongshu publisher for authorized accounts, with human QR-login handoff and Lobster/Feishu notification payloads. Lesson L12.
+- `financial-automation/`: Python OCR/PDF extraction pipeline for invoices, validation, attachment upload, and Feishu Bitable write-back. Lesson L13.
+- `morning-newspaper/`: Python multi-source news collection pipeline with three LLM editorial gates, static dashboard generation, and Feishu delivery workflow. Lesson L14.
+- `CRM-Assistant/`: Python standard-library CLI that converts Feishu meeting raw data/transcripts into CRM assets and Feishu Bitable rows. Lesson L15.
+- `claude-code/`: Claude Code CLI deep-practice workspaces. Contains `multi-file-refactor/` (Lesson L17 — cross-project refactoring: extract shared FeishuClient from financial-automation and CRM-Assistant into `common/feishu/`).
+- `openclaw-multi-agent/`: multi-agent orchestration and routing (forthcoming).
 
 No Cursor rules, `.cursorrules`, or GitHub Copilot instruction file are present at repository root.
+
+## OpenClaw deployment architecture
+
+OpenClaw Gateway binds to `127.0.0.1:18789` (localhost only) and is exposed through Tailscale Serve for private HTTPS access via tailnet. systemd manages the daemon with auto-restart. Key design constraints:
+
+- Zero public IP — no port exposed to the internet, invisible to Shodan/Censys.
+- WireGuard end-to-end encryption via Tailscale.
+- Gateway Token authentication required even within tailnet.
+- Do not change deployment examples to expose port `18789` publicly.
+
+## GitHub Actions CI
+
+The repository has one CI workflow (`.github/workflows/multi-file-refactor-tests.yml`):
+
+- **Trigger**: pushes/PRs touching `claude-code/multi-file-refactor/**`
+- **Jobs**: financial-automation smoke tests, CRM-Assistant merge policy tests, secret scanning (hardcoded Feishu credentials, API endpoint bypasses)
+
+Secrets must use Feishu's shared `FeishuClient` from `common/feishu/` — the CI scan flags direct `open.feishu.cn/open-apis/` usage outside that package.
 
 ## Common commands
 
@@ -133,6 +156,13 @@ python scripts/crm_assistant.py run-model-output-tests
 ```
 
 Feishu write-back is available through `inspect-feishu-bitable`, `sync-feishu-bitable`, and `ingest-feishu-raw-to-bitable`; prefer `--dry-run` before real writes.
+
+CRM merge policy tests (CI-runable locally):
+
+```bash
+cd CRM-Assistant
+python scripts/crm_assistant.py run-merge-policy-tests
+```
 
 ### XHS auto publisher
 
